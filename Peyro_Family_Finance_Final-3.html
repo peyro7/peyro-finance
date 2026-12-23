@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peyro's Family Finance</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a2332; --text:#e7ecf3; --muted:#8b9cb3; --accent:#3b82f6; --green:#22c55e; --red:#ef4444; --border:#2d3a4f; --input:#0f172a; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 20px; }
+  .hidden { display: none !important; }
+  #login { max-width: 420px; margin: 80px auto; background: var(--card); padding: 32px; border-radius: 12px; border: 1px solid var(--border); }
+  input, button { width: 100%; padding: 10px; margin: 6px 0; background: var(--input); border: 1px solid var(--border); color: var(--text); border-radius: 6px; font-size: 1rem; }
+  button { background: var(--accent); border: none; cursor: pointer; }
+  button.secondary { background: #334155; width: auto; padding: 8px 14px; }
+  button.delete { background: #7f1d1d; width: auto; padding: 4px 8px; font-size: 0.8rem; }
+  #log { margin-top: 10px; font-size: 0.85rem; color: var(--muted); white-space: pre-wrap; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+  h1 { font-size: 1.6rem; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .tab { padding: 8px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; width: auto; }
+  .tab.active { background: var(--accent); }
+  .section { display: none; }
+  .section.active { display: block; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h3 { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+  .card .value { font-size: 1.4rem; font-weight: 700; margin-top: 4px; }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #223044; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+  .note { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h2>Peyro's Family Finance</h2>
+  <p class="note">Sign in or create an account</p>
+  <input id="email" type="email" placeholder="Email" value="leohlpz7@gmail.com">
+  <input id="password" type="password" placeholder="Password">
+  <button id="signInBtn">Sign In</button>
+  <button id="signUpBtn" class="secondary" style="margin-top:8px;">Create Account</button>
+  <div id="log">Loading...</div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>Peyro's Family Finance</h1>
+    <div>
+      <span id="userEmail" class="note"></span>
+      <button id="signOutBtn" class="secondary">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-sec="overview">Overview</div>
+    <div class="tab" data-sec="budget">Budget</div>
+    <div class="tab" data-sec="accounts">Accounts</div>
+    <div class="tab" data-sec="housing">Rental</div>
+    <div class="tab" data-sec="investing">Investing</div>
+    <div class="tab" data-sec="notes">Notes</div>
+  </div>
+
+  <div id="overview" class="section active">
+    <div class="cards">
+      <div class="card"><h3>Liquid Cash</h3><div class="value positive" id="cash">$0</div></div>
+      <div class="card"><h3>Investments</h3><div class="value positive" id="invest">$0</div></div>
+      <div class="card"><h3>Monthly Income</h3><div class="value" id="income">$0</div></div>
+      <div class="card"><h3>Surplus</h3><div class="value" id="surplus">$0</div></div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
+      <div class="card" style="height:280px;">
+        <canvas id="cashChart"></canvas>
+        <div id="chartDebug" class="note" style="margin-top:8px; font-size:0.75rem;"></div>
+      </div>
+      <div class="card" style="height:280px;">
+        <canvas id="budgetChart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px; max-width:380px; height:240px; overflow:hidden; display:flex; flex-direction:column;">
+      <h3 style="margin-bottom:4px; flex-shrink:0;">Spending Breakdown (50/30/20)</h3>
+      <div style="flex:1; position:relative; min-height:0;">
+        <canvas id="ruleChart"></canvas>
+      </div>
+      <div id="ruleSummary" class="note" style="margin-top:4px; font-size:0.75rem; flex-shrink:0;">Calculating...</div>
+    </div>
+  </div>
+
+  <div id="budget" class="section">
+    <p class="note">Personal budget. Classify each item as Needs, Wants, or Savings to track the 50/30/20 rule.</p>
+    <table>
+      <thead><tr><th>Category</th><th>Type</th><th>Planned</th><th>Actual</th><th></th></tr></thead>
+      <tbody id="budgetBody"></tbody>
+    </table>
+    <button id="addBudget" class="secondary">+ Add Category</button>
+  </div>
+
+  <div id="accounts" class="section">
+    <div style="margin-bottom:16px;">
+      <label>Leo's Income <input id="leoInc" type="number" style="width:140px; display:inline-block;"></label>
+      <label style="margin-left:16px;">Shannon's Income <input id="shanInc" type="number" style="width:140px; display:inline-block;"></label>
+    </div>
+    <table><thead><tr><th>Account</th><th>Balance</th><th></th></tr></thead><tbody id="accBody"></tbody></table>
+    <button id="addAcc" class="secondary">+ Add Account</button>
+  </div>
+
+  <div id="housing" class="section">
+    <p class="note">Rental property (does not affect personal budget surplus). Titles and amounts are editable.</p>
+    <table>
+      <thead><tr><th>Item</th><th>Amount</th><th></th></tr></thead>
+      <tbody id="rentalBody"></tbody>
+    </table>
+    <button id="addRental" class="secondary">+ Add Item</button>
+    <p style="margin-top:12px;"><strong>Cash Flow: <span id="cf"></span></strong></p>
+  </div>
+
+  <div id="investing" class="section">
+    <p class="note">Current balances and monthly contributions. Percentage is of total household income.</p>
+    <table>
+      <thead><tr><th>Account</th><th>Balance</th><th>Monthly Contribution</th><th></th></tr></thead>
+      <tbody id="invBody"></tbody>
+    </table>
+    <button id="addInv" class="secondary">+ Add</button>
+    <div class="card" style="margin-top:16px;">
+      <h3>Total Monthly Contributions</h3>
+      <div class="value" id="totalContrib">$0</div>
+      <div class="note" id="contribPct">0% of income</div>
+    </div>
+  </div>
+
+  <div id="notes" class="section">
+    <p class="note">Private notes, insurance policy numbers, account details, etc. Only visible after login.</p>
+    <textarea id="notesArea" style="width:100%; height:320px; background:var(--input); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:12px; font-family:system-ui; font-size:1rem; resize:vertical;"></textarea>
+    <div style="margin-top:8px;">
+      <button id="saveNotes" class="secondary">Save Notes</button>
+      <span id="notesStatus" class="note" style="margin-left:12px;"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+let client, user, data = {
+  leoIncome: 5269, shannonIncome: 4000,
+  budget: [
+    {category:"Apartment housing (all-in)", type:"Needs", planned:2209, actual:0},
+    {category:"Tesla car payment", type:"Needs", planned:678, actual:0},
+    {category:"T-Mobile", type:"Needs", planned:185, actual:0},
+    {category:"Leo's and Shannon's Roth", type:"Savings", planned:400, actual:0},
+    {category:"Food / Costco", type:"Needs", planned:600, actual:0},
+    {category:"Renter's Insurance", type:"Needs", planned:15, actual:0},
+    {category:"HOA Dues", type:"Needs", planned:103, actual:0},
+    {category:"Charging", type:"Needs", planned:100, actual:0},
+    {category:"Grok", type:"Wants", planned:32, actual:0},
+    {category:"Progressive Insurance", type:"Needs", planned:115, actual:0},
+    {category:"Tesla Warranty", type:"Needs", planned:50, actual:0},
+    {category:"Ring", type:"Wants", planned:10, actual:0},
+    {category:"Other bills & spending", type:"Wants", planned:800, actual:0},
+    {category:"We Electric", type:"Needs", planned:160, actual:0}
+  ],
+  accounts: [
+    {name:"Wells Fargo Checking", balance:3440},
+    {name:"Ally Savings", balance:30013},
+    {name:"Amex HY Savings", balance:5162}
+  ],
+  housing: {rentalIncome:1850, mortgage:1426, hoa:0, other:0},
+  rentalItems: [
+    {name:"Rental Income", amount:1850},
+    {name:"Mortgage", amount:-1426},
+    {name:"HOA", amount:0},
+    {name:"Other", amount:0}
+  ],
+  investing: [
+    {name:"Fidelity Joint", balance:0, contribution:0},
+    {name:"Roth IRAs", balance:0, contribution:400}
+  ],
+  notes: ""
+};
+
+function log(m){ const e=document.getElementById('log'); if(e) e.textContent=m; }
+function money(n){ return '$'+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+let cashChart, budgetChart;
+
+function render(){
+  const inc = (data.leoIncome||0)+(data.shannonIncome||0);
+  const planned = data.budget.reduce((s,b)=>s+Number(b.planned||0),0);
+  const cash = data.accounts.reduce((s,a)=>s+Number(a.balance||0),0);
+  const inv = data.investing.reduce((s,i)=>s+Number(i.balance||0),0);
+  document.getElementById('cash').textContent = money(cash);
+  document.getElementById('invest').textContent = money(inv);
+  document.getElementById('income').textContent = money(inc);
+  const sur = inc-planned;
+  document.getElementById('surplus').textContent = money(sur);
+  document.getElementById('surplus').className = 'value '+(sur>=0?'positive':'negative');
+
+  document.getElementById('leoInc').value = data.leoIncome||0;
+  document.getElementById('shanInc').value = data.shannonIncome||0;
+
+  document.getElementById('budgetBody').innerHTML = data.budget.map((b,i)=>`
+    <tr>
+      <td><input value="${b.category}" data-i="${i}" data-f="category" class="bedit"></td>
+      <td>
+        <select data-i="${i}" class="bedit-type" style="background:var(--input); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:6px;">
+          <option value="Needs" ${b.type==='Needs'?'selected':''}>Needs</option>
+          <option value="Wants" ${b.type==='Wants'?'selected':''}>Wants</option>
+          <option value="Savings" ${b.type==='Savings'?'selected':''}>Savings</option>
+        </select>
+      </td>
+      <td><input type="number" value="${b.planned}" data-i="${i}" data-f="planned" class="bedit"></td>
+      <td><input type="number" value="${b.actual||0}" data-i="${i}" data-f="actual" class="bedit"></td>
+      <td><button class="delete" data-i="${i}" data-t="budget">✕</button></td>
+    </tr>`).join('');
+
+  document.getElementById('accBody').innerHTML = data.accounts.map((a,i)=>`
+    <tr>
+      <td><input value="${a.name}" data-i="${i}" data-f="name" class="aedit"></td>
+      <td><input type="number" value="${a.balance}" data-i="${i}" data-f="balance" class="aedit"></td>
+      <td><button class="delete" data-i="${i}" data-t="accounts">✕</button></td>
+    </tr>`).join('');
+
+  document.getElementById('invBody').innerHTML = data.investing.map((a,i)=>`
+    <tr>
+      <td><input value="${a.name}" data-i="${i}" data-f="name" class="iedit"></td>
+      <td><input type="number" value="${a.balance||0}" data-i="${i}" data-f="balance" class="iedit"></td>
+      <td><input type="number" value="${a.contribution||0}" data-i="${i}" data-f="contribution" class="iedit"></td>
+      <td><button class="delete" data-i="${i}" data-t="investing">✕</button></td>
+    </tr>`).join('');
+
+  // Rental items
+  if (!data.rentalItems) data.rentalItems = [
+    {name:"Rental Income", amount:1850},
+    {name:"Mortgage", amount:-1426},
+    {name:"HOA", amount:0},
+    {name:"Other", amount:0}
+  ];
+  document.getElementById('rentalBody').innerHTML = data.rentalItems.map((r,i)=>`
+    <tr>
+      <td><input value="${r.name}" data-i="${i}" data-f="name" class="redit"></td>
+      <td><input type="number" value="${r.amount||0}" data-i="${i}" data-f="amount" class="redit"></td>
+      <td><button class="delete" data-i="${i}" data-t="rentalItems">✕</button></td>
+    </tr>`).join('');
+  const rentalCF = data.rentalItems.reduce((s,r)=>s+Number(r.amount||0),0);
+  document.getElementById('cf').textContent = money(rentalCF);
+
+  // Contributions summary
+  const totalContrib = data.investing.reduce((s,i)=>s+Number(i.contribution||0),0);
+  const pct = inc > 0 ? (totalContrib / inc * 100) : 0;
+  document.getElementById('totalContrib').textContent = money(totalContrib);
+  document.getElementById('contribPct').textContent = pct.toFixed(1) + '% of income';
+
+  // Notes
+  const notesArea = document.getElementById('notesArea');
+  if (notesArea && document.activeElement !== notesArea) {
+    notesArea.value = data.notes || '';
+  }
+
+  // rebind edits
+  document.querySelectorAll('.bedit').forEach(el=>el.onchange=()=>{ data.budget[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
+  document.querySelectorAll('.bedit-type').forEach(el=>el.onchange=()=>{ data.budget[+el.dataset.i].type=el.value; save(); });
+  document.querySelectorAll('.aedit').forEach(el=>el.onchange=()=>{ data.accounts[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
+  document.querySelectorAll('.iedit').forEach(el=>el.onchange=()=>{ data.investing[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
+  document.querySelectorAll('.redit').forEach(el=>el.onchange=()=>{ data.rentalItems[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
+  document.querySelectorAll('.delete').forEach(el=>el.onclick=()=>{ data[el.dataset.t].splice(+el.dataset.i,1); save(); });
+
+  // Charts after a short delay so canvases are ready
+  setTimeout(() => { 
+    drawCharts(); 
+    drawRuleChart(); 
+    setTimeout(drawRuleChart, 500); // second try
+  }, 300);
+}
+
+function drawRuleChart() {
+  const summary = document.getElementById('ruleSummary');
+  if (summary) summary.textContent = 'Step 1';
+
+  if (typeof Chart === 'undefined') {
+    if (summary) summary.textContent = 'No Chart.js';
+    return;
+  }
+  const canvas = document.getElementById('ruleChart');
+  if (!canvas) {
+    if (summary) summary.textContent = 'No canvas';
+    return;
+  }
+  if (summary) summary.textContent = 'Step 2';
+
+  const needs = data.budget.filter(b => (b.type || 'Needs') === 'Needs').reduce((s, b) => s + Number(b.planned || 0), 0);
+  const wants = data.budget.filter(b => b.type === 'Wants').reduce((s, b) => s + Number(b.planned || 0), 0);
+  const savings = data.budget.filter(b => b.type === 'Savings').reduce((s, b) => s + Number(b.planned || 0), 0);
+  const total = needs + wants + savings;
+  if (summary) summary.textContent = 'Step 3: ' + total;
+
+  if (total <= 0) {
+    if (summary) summary.textContent = 'Zero total';
+    return;
+  }
+
+  try {
+    // Clean any previous chart on this canvas
+    const existing = Chart.getChart(canvas);
+    if (existing) existing.destroy();
+    if (window.ruleChart && typeof window.ruleChart.destroy === 'function') {
+      window.ruleChart.destroy();
+    }
+    window.ruleChart = null;
+
+    if (summary) summary.textContent = 'Creating chart...';
+    window.ruleChart = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: ['Needs', 'Wants', 'Savings'],
+        datasets: [{ data: [needs, wants, savings], backgroundColor: ['#3b82f6', '#f97316', '#22c55e'] }]
+      },
+      options: { 
+        responsive: true, 
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { color: '#e7ecf3', boxWidth: 10, font: { size: 10 }, padding: 4 } } },
+        layout: { padding: { top: 0, bottom: 0 } }
+      }
+    });
+    if (summary) {
+      const nPct = Math.round(needs / total * 100);
+      const wPct = Math.round(wants / total * 100);
+      const sPct = Math.round(savings / total * 100);
+      summary.innerHTML = `
+        <span style="color:#3b82f6">Needs ${nPct}% · ${money(needs)}</span><br>
+        <span style="color:#f97316">Wants ${wPct}% · ${money(wants)}</span><br>
+        <span style="color:#22c55e">Savings ${sPct}% · ${money(savings)}</span>
+        <div style="margin-top:4px; font-size:0.75rem; color:#8b9cb3;">Target: 50 / 30 / 20</div>
+      `;
+    }
+  } catch (e) {
+    if (summary) summary.textContent = 'Fail: ' + (e.message || e);
+  }
+}
+
+function drawCharts() {
+  const debug = document.getElementById('chartDebug');
+  if (typeof Chart === 'undefined') {
+    if (debug) debug.textContent = 'Chart.js not loaded';
+    return;
+  }
+  const cashCanvas = document.getElementById('cashChart');
+  const budgetCanvas = document.getElementById('budgetChart');
+  if (!cashCanvas || !budgetCanvas) {
+    if (debug) debug.textContent = 'Canvas not found';
+    return;
+  }
+
+  const inc = (data.leoIncome||0)+(data.shannonIncome||0);
+  const planned = data.budget.reduce((s,b)=>s+Number(b.planned||0),0);
+  const posAcc = data.accounts.filter(a => Number(a.balance) > 0);
+
+  try {
+    if (cashChart) cashChart.destroy();
+    cashChart = new Chart(cashCanvas, {
+      type: 'doughnut',
+      data: { 
+        labels: posAcc.length ? posAcc.map(a=>a.name) : ['No data'], 
+        datasets: [{ data: posAcc.length ? posAcc.map(a=>a.balance) : [1], backgroundColor: ['#3b82f6','#22c55e','#eab308','#a855f7','#f97316'], borderWidth:0 }] 
+      },
+      options: { plugins: { legend: { position:'bottom', labels:{color:'#e7ecf3', boxWidth:12} } }, cutout:'60%', responsive:true, maintainAspectRatio:false }
+    });
+    if (debug) debug.textContent = 'Cash chart drawn';
+  } catch(e) { 
+    if (debug) debug.textContent = 'Cash chart error: ' + e.message; 
+  }
+
+  try {
+    if (budgetChart) budgetChart.destroy();
+    budgetChart = new Chart(budgetCanvas, {
+      type: 'bar',
+      data: { labels:['Income','Expenses'], datasets:[{ data:[inc, planned], backgroundColor:['#22c55e','#3b82f6'] }] },
+      options: { plugins:{legend:{display:false}}, scales:{ y:{ticks:{color:'#8b9cb3'}, grid:{color:'#2d3a4f'}}, x:{ticks:{color:'#e7ecf3'}} }, responsive:true, maintainAspectRatio:false }
+    });
+  } catch(e) { 
+    console.log('Budget chart error', e); 
+  }
+}
+
+async function save(){
+  if(!user) return;
+  await client.from('household_data').upsert({ user_id:user.id, key:'finance', value:data }, {onConflict:'user_id,key'});
+  render();
+}
+
+async function load(){
+  const {data:row} = await client.from('household_data').select('value').eq('key','finance').maybeSingle();
+  if(row&&row.value) data = row.value;
+  render();
+}
+
+function show(){
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('userEmail').textContent = user.email;
+  setTimeout(render, 50); // give DOM a moment
+}
+
+// tabs
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick = ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.sec).classList.add('active');
+  };
+});
+
+document.getElementById('leoInc').onchange = ()=>{ data.leoIncome=+document.getElementById('leoInc').value; save(); };
+document.getElementById('shanInc').onchange = ()=>{ data.shannonIncome=+document.getElementById('shanInc').value; save(); };
+document.getElementById('addBudget').onclick = ()=>{ data.budget.push({category:'New',planned:0,actual:0}); save(); };
+document.getElementById('addAcc').onclick = ()=>{ data.accounts.push({name:'New',balance:0}); save(); };
+document.getElementById('addInv').onclick = ()=>{ data.investing.push({name:'New',balance:0,contribution:0}); save(); };
+document.getElementById('addRental').onclick = ()=>{ 
+  if (!data.rentalItems) data.rentalItems = [];
+  data.rentalItems.push({name:'New',amount:0}); 
+  save(); 
+};
+
+document.getElementById('saveNotes').onclick = () => {
+  data.notes = document.getElementById('notesArea').value;
+  save();
+  const status = document.getElementById('notesStatus');
+  if (status) {
+    status.textContent = 'Saved';
+    setTimeout(() => status.textContent = '', 2000);
+  }
+};
+
+// Dynamic load Chart.js + Supabase (Safari local-file safe)
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+(async function init() {
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+    log('Libraries loaded');
+
+    client = window.supabase.createClient('https://jwjlioquuskpdhebpvov.supabase.co','sb_publishable_dih-hpizSUnJV0nnAylo3A_Gzuj24_H');
+    log('Ready. Enter email & password.');
+    document.getElementById('signInBtn').disabled = false;
+    document.getElementById('signUpBtn').disabled = false;
+
+    document.getElementById('signInBtn').onclick = async function(){
+      log('Signing in...');
+      try {
+        const {data:d, error} = await client.auth.signInWithPassword({
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value
+        });
+        if(error){ log('Error: ' + error.message); return; }
+        log('Success — loading data...');
+        user = d.user;
+        await load();
+        log('Data loaded');
+        show();
+      } catch(e) {
+        log('Exception: ' + (e.message || e));
+      }
+    };
+
+    document.getElementById('signUpBtn').onclick = async function(){
+      log('Creating account...');
+      try {
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        if (!email || !password) { log('Email and password required'); return; }
+        const {data:d, error} = await client.auth.signUp({ email, password });
+        if(error){ log('Error: ' + error.message); return; }
+        log('Account created. Signing in...');
+        user = d.user;
+        await load();
+        show();
+      } catch(e) {
+        log('Exception: ' + (e.message || e));
+      }
+    };
+
+    document.getElementById('signOutBtn').onclick = async function(){
+      await client.auth.signOut();
+      location.reload();
+    };
+
+    const {data:s} = await client.auth.getSession();
+    if(s.session){ 
+      user = s.session.user; 
+      await load(); 
+      show(); 
+    } else {
+      log('Ready to sign in');
+    }
+  } catch(e) {
+    log('Failed to load libraries: ' + e.message);
+  }
+})();
+</script>
+</body>
+</html>
