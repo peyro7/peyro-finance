@@ -80,9 +80,12 @@
       <div class="card"><h3>Planned Surplus</h3><div class="value" id="surplus">$0</div></div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-      <div class="card" style="height:280px;">
-        <canvas id="cashChart"></canvas>
-        <div id="chartDebug" class="note" style="margin-top:8px; font-size:0.75rem;"></div>
+      <div class="card" style="height:280px; display:flex; flex-direction:column;">
+        <h3 style="margin-bottom:4px; flex-shrink:0;">Liquid Cash</h3>
+        <div style="flex:1; position:relative; min-height:0;">
+          <canvas id="cashChart"></canvas>
+        </div>
+        <div id="chartDebug" class="note" style="margin-top:4px; font-size:0.7rem; flex-shrink:0;"></div>
       </div>
       <div class="card" style="height:280px; overflow:hidden; display:flex; flex-direction:column;">
         <h3 style="margin-bottom:4px; flex-shrink:0;">Spending Breakdown (50/30/20)</h3>
@@ -90,9 +93,9 @@
           <canvas id="ruleChart"></canvas>
         </div>
         <div id="ruleSummary" class="note" style="margin-top:4px; font-size:0.75rem; flex-shrink:0;">Calculating...</div>
-        <div style="margin-top:8px; flex-shrink:0;">
-          <label class="note" style="display:block; margin-bottom:2px; font-size:0.7rem;">Pre-tax contributions (chart only)</label>
-          <input id="preTaxSavings" type="number" style="width:100%; padding:4px; font-size:0.9rem;" placeholder="0">
+        <div style="margin-top:4px; flex-shrink:0;">
+          <label class="note" style="display:block; margin-bottom:1px; font-size:0.65rem;">Pre-tax (chart only)</label>
+          <input id="preTaxSavings" type="number" style="width:80px; padding:2px 4px; font-size:0.8rem;" placeholder="0">
         </div>
       </div>
     </div>
@@ -110,11 +113,16 @@
       </div>
       <div class="card" style="height:240px; display:flex; flex-direction:column; justify-content:center;">
         <h3 style="margin-bottom:8px;">Month's remaining cash</h3>
-        <div class="value" id="remaining" style="font-size:1.6rem; margin-bottom:16px;">$0</div>
+        <div class="value" id="remaining" style="font-size:1.6rem; margin-bottom:12px;">$0</div>
+        <div style="margin-bottom:10px;">
+          <label class="note" style="display:block; margin-bottom:2px;">Month's leftover expenses</label>
+          <div class="value" id="leftoverExpenses" style="font-size:1.3rem;">$0</div>
+          <div class="note" style="margin-top:2px; font-size:0.7rem;">Planned − Actual</div>
+        </div>
         <div>
-          <label class="note" style="display:block; margin-bottom:4px;">Month's leftover expenses</label>
-          <div class="value" id="leftoverExpenses" style="font-size:1.4rem;">$0</div>
-          <div class="note" style="margin-top:4px; font-size:0.75rem;">Planned − Actual</div>
+          <label class="note" style="display:block; margin-bottom:2px;">Net after plan</label>
+          <div class="value" id="netAfterPlan" style="font-size:1.3rem;">$0</div>
+          <div class="note" style="margin-top:2px; font-size:0.7rem;">Remaining cash − leftover expenses</div>
         </div>
       </div>
     </div>
@@ -272,6 +280,13 @@ function render(){
   if (leEl) {
     leEl.textContent = money(leftoverExp);
     leEl.className = 'value '+(leftoverExp>=0?'positive':'negative');
+  }
+
+  const netAfter = remaining - leftoverExp;
+  const netEl = document.getElementById('netAfterPlan');
+  if (netEl) {
+    netEl.textContent = money(netAfter);
+    netEl.className = 'value '+(netAfter>=0?'positive':'negative');
   }
 
   // Budget tab summary
