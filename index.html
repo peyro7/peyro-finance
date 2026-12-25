@@ -66,29 +66,33 @@
 
   <div id="overview" class="section active">
     <div class="cards">
-      <div class="card"><h3>Liquid Cash</h3><div class="value positive" id="cash">$0</div></div>
-      <div class="card"><h3>Investments</h3><div class="value positive" id="invest">$0</div></div>
+      <div class="card">
+        <h3>Liquid Cash</h3>
+        <div class="value positive" id="cash">$0</div>
+        <button id="cashHistoryBtn" class="secondary" style="margin-top:8px; font-size:0.75rem; padding:4px 8px;">History</button>
+      </div>
+      <div class="card">
+        <h3>Investments</h3>
+        <div class="value positive" id="invest">$0</div>
+        <button id="investHistoryBtn" class="secondary" style="margin-top:8px; font-size:0.75rem; padding:4px 8px;">History</button>
+      </div>
       <div class="card"><h3>Monthly Income</h3><div class="value" id="income">$0</div></div>
       <div class="card"><h3>Planned Surplus</h3><div class="value" id="surplus">$0</div></div>
-      <div class="card"><h3>Month's remaining cash</h3><div class="value" id="remaining">$0</div></div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
       <div class="card" style="height:280px;">
         <canvas id="cashChart"></canvas>
         <div id="chartDebug" class="note" style="margin-top:8px; font-size:0.75rem;"></div>
       </div>
-      <div class="card" style="height:280px;">
-        <canvas id="budgetChart"></canvas>
-      </div>
-    </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; max-width:800px;">
-      <div class="card" style="height:240px; overflow:hidden; display:flex; flex-direction:column;">
+      <div class="card" style="height:280px; overflow:hidden; display:flex; flex-direction:column;">
         <h3 style="margin-bottom:4px; flex-shrink:0;">Spending Breakdown (50/30/20)</h3>
         <div style="flex:1; position:relative; min-height:0;">
           <canvas id="ruleChart"></canvas>
         </div>
         <div id="ruleSummary" class="note" style="margin-top:4px; font-size:0.75rem; flex-shrink:0;">Calculating...</div>
       </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; max-width:800px;">
       <div class="card" style="height:240px; display:flex; flex-direction:column; justify-content:center;">
         <h3 style="margin-bottom:12px;">Discretionary Budget</h3>
         <div style="margin-bottom:16px;">
@@ -98,6 +102,15 @@
         <div>
           <label class="note" style="display:block; margin-bottom:4px;">Remaining</label>
           <input id="discRemaining" type="number" style="font-size:1.4rem; font-weight:700; padding:8px;" placeholder="0">
+        </div>
+      </div>
+      <div class="card" style="height:240px; display:flex; flex-direction:column; justify-content:center;">
+        <h3 style="margin-bottom:8px;">Month's remaining cash</h3>
+        <div class="value" id="remaining" style="font-size:1.6rem; margin-bottom:16px;">$0</div>
+        <div>
+          <label class="note" style="display:block; margin-bottom:4px;">Month's leftover expenses</label>
+          <div class="value" id="leftoverExpenses" style="font-size:1.4rem;">$0</div>
+          <div class="note" style="margin-top:4px; font-size:0.75rem;">Planned − Actual</div>
         </div>
       </div>
     </div>
@@ -160,6 +173,18 @@
   </div>
 </div>
 
+<div id="historyModal" class="hidden" style="position:fixed; inset:0; background:rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:1000;">
+  <div class="card" style="max-width:640px; width:90%; height:420px; display:flex; flex-direction:column;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <h3 id="historyTitle">History</h3>
+      <button id="closeHistory" class="secondary">Close</button>
+    </div>
+    <div style="flex:1; position:relative;">
+      <canvas id="historyChart"></canvas>
+    </div>
+  </div>
+</div>
+
 <script>
 let client, user, data = {
   leoIncome: 5269, shannonIncome: 4000,
@@ -196,13 +221,26 @@ let client, user, data = {
     {name:"Roth IRAs", balance:0, contribution:400}
   ],
   notes: "",
-  discretionary: { total: 500, remaining: 500 }
+  discretionary: { total: 500, remaining: 500 },
+  history: []
 };
 
 function log(m){ const e=document.getElementById('log'); if(e) e.textContent=m; }
+function recordHistory() {
+  if (!data.history) data.history = [];
+  const cash = data.accounts.reduce((s,a)=>s+Number(a.balance||0),0);
+  const inv = data.investing.reduce((s,i)=>s+Number(i.balance||0),0);
+  const last = data.history[data.history.length - 1];
+  const today = new Date().toISOString().slice(0,10);
+  if (!last || last.cash !== cash || last.invest !== inv || last.date !== today) {
+    data.history.push({ date: today, cash, invest });
+    // keep last 50 entries
+    if (data.history.length > 50) data.history = data.history.slice(-50);
+  }
+}
 function money(n){ return '$'+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
 
-let cashChart, budgetChart;
+let cashChart;
 
 function render(){
   const inc = (data.leoIncome||0)+(data.shannonIncome||0);
@@ -224,6 +262,13 @@ function render(){
     remEl.className = 'value '+(remaining>=0?'positive':'negative');
   }
 
+  const leftoverExp = planned - totalActual;
+  const leEl = document.getElementById('leftoverExpenses');
+  if (leEl) {
+    leEl.textContent = money(leftoverExp);
+    leEl.className = 'value '+(leftoverExp>=0?'positive':'negative');
+  }
+
   // Budget tab summary
   const tp = document.getElementById('totalPlanned');
   const ta = document.getElementById('totalActual');
@@ -234,6 +279,8 @@ function render(){
     br.textContent = money(remaining);
     br.className = 'value '+(remaining>=0?'positive':'negative');
   }
+
+  recordHistory();
 
   document.getElementById('leoInc').value = data.leoIncome||0;
   document.getElementById('shanInc').value = data.shannonIncome||0;
@@ -391,40 +438,26 @@ function drawCharts() {
     return;
   }
   const cashCanvas = document.getElementById('cashChart');
-  const budgetCanvas = document.getElementById('budgetChart');
-  if (!cashCanvas || !budgetCanvas) {
+  if (!cashCanvas) {
     if (debug) debug.textContent = 'Canvas not found';
     return;
   }
 
-  const inc = (data.leoIncome||0)+(data.shannonIncome||0);
-  const planned = data.budget.reduce((s,b)=>s+Number(b.planned||0),0);
   const posAcc = data.accounts.filter(a => Number(a.balance) > 0);
 
   try {
     if (cashChart) cashChart.destroy();
     cashChart = new Chart(cashCanvas, {
       type: 'doughnut',
-      data: {
-        labels: posAcc.map(a => a.name),
-        datasets: [{ data: posAcc.map(a => a.balance), backgroundColor: ['#3b82f6','#22c55e','#f97316','#a855f7','#ec4899'] }]
+      data: { 
+        labels: posAcc.length ? posAcc.map(a=>a.name) : ['No data'], 
+        datasets: [{ data: posAcc.length ? posAcc.map(a=>a.balance) : [1], backgroundColor: ['#3b82f6','#22c55e','#eab308','#a855f7','#f97316'], borderWidth:0 }] 
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e7ecf3' } } } }
+      options: { plugins: { legend: { position:'bottom', labels:{color:'#e7ecf3', boxWidth:12} } }, cutout:'60%', responsive:true, maintainAspectRatio:false }
     });
-    if (budgetChart) budgetChart.destroy();
-    const needs = data.budget.filter(b => (b.type || 'Needs') === 'Needs').reduce((s,b)=>s+Number(b.planned||0),0);
-    const wants = data.budget.filter(b => b.type === 'Wants').reduce((s,b)=>s+Number(b.planned||0),0);
-    const savings = data.budget.filter(b => b.type === 'Savings').reduce((s,b)=>s+Number(b.planned||0),0);
-    budgetChart = new Chart(budgetCanvas, {
-      type: 'bar',
-      data: {
-        labels: ['Needs', 'Wants', 'Savings'],
-        datasets: [{ label: 'Planned', data: [needs, wants, savings], backgroundColor: ['#3b82f6', '#f97316', '#22c55e'] }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: '#8b9cb3' } }, x: { ticks: { color: '#8b9cb3' } } } }
-    });
+    if (debug) debug.textContent = 'Cash chart drawn';
   } catch(e) { 
-    console.log('Budget chart error', e); 
+    if (debug) debug.textContent = 'Cash chart error: ' + e.message; 
   }
 }
 
@@ -487,6 +520,50 @@ document.getElementById('discRemaining').onchange = () => {
   if (!data.discretionary) data.discretionary = {};
   data.discretionary.remaining = +document.getElementById('discRemaining').value || 0; 
   save(); 
+};
+
+let historyChart;
+function showHistory(type) {
+  const modal = document.getElementById('historyModal');
+  const title = document.getElementById('historyTitle');
+  const canvas = document.getElementById('historyChart');
+  if (!modal || !canvas) return;
+  title.textContent = type === 'cash' ? 'Liquid Cash History' : 'Investments History';
+  modal.style.display = 'flex';
+  modal.classList.remove('hidden');
+
+  const hist = (data.history || []).filter(h => h[type] !== undefined);
+  if (historyChart) historyChart.destroy();
+  historyChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: hist.map(h => h.date),
+      datasets: [{
+        label: type === 'cash' ? 'Cash' : 'Investments',
+        data: hist.map(h => h[type]),
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,0.1)',
+        tension: 0.2,
+        fill: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { ticks: { color: '#8b9cb3' }, grid: { color: '#2d3a4f' } },
+        x: { ticks: { color: '#8b9cb3' } }
+      }
+    }
+  });
+}
+
+document.getElementById('cashHistoryBtn').onclick = () => showHistory('cash');
+document.getElementById('investHistoryBtn').onclick = () => showHistory('invest');
+document.getElementById('closeHistory').onclick = () => {
+  document.getElementById('historyModal').style.display = 'none';
+  document.getElementById('historyModal').classList.add('hidden');
 };
 
 // Dynamic load Chart.js + Supabase (Safari local-file safe)
