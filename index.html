@@ -80,22 +80,22 @@
       <div class="card"><h3>Planned Surplus</h3><div class="value" id="surplus">$0</div></div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
-      <div class="card" style="height:280px; display:flex; flex-direction:column;">
+      <div class="card" style="height:340px; display:flex; flex-direction:column;">
         <h3 style="margin-bottom:4px; flex-shrink:0;">Liquid Cash</h3>
         <div style="flex:1; position:relative; min-height:0;">
           <canvas id="cashChart"></canvas>
         </div>
         <div id="chartDebug" class="note" style="margin-top:4px; font-size:0.7rem; flex-shrink:0;"></div>
       </div>
-      <div class="card" style="height:280px; overflow:hidden; display:flex; flex-direction:column;">
+      <div class="card" style="height:340px; overflow:hidden; display:flex; flex-direction:column;">
         <h3 style="margin-bottom:4px; flex-shrink:0;">Spending Breakdown (50/30/20)</h3>
         <div style="flex:1; position:relative; min-height:0;">
           <canvas id="ruleChart"></canvas>
         </div>
         <div id="ruleSummary" class="note" style="margin-top:4px; font-size:0.75rem; flex-shrink:0;">Calculating...</div>
-        <div style="margin-top:4px; flex-shrink:0;">
-          <label class="note" style="display:block; margin-bottom:1px; font-size:0.65rem;">Pre-tax (chart only)</label>
-          <input id="preTaxSavings" type="number" style="width:80px; padding:2px 4px; font-size:0.8rem;" placeholder="0">
+        <div style="margin-top:2px; flex-shrink:0;">
+          <label class="note" style="display:inline; margin-right:6px; font-size:0.65rem;">Pre-tax:</label>
+          <input id="preTaxSavings" type="number" style="width:70px; padding:1px 4px; font-size:0.75rem;" placeholder="0">
         </div>
       </div>
     </div>
@@ -133,12 +133,17 @@
     <div style="margin-bottom:16px; display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
       <label>Leo's Income <input id="leoIncBudget" type="number" style="width:120px; display:inline-block;"></label>
       <label>Shannon's Income <input id="shanIncBudget" type="number" style="width:120px; display:inline-block;"></label>
+      <div class="card" style="padding:8px 12px; min-width:140px;">
+        <h3 style="font-size:0.7rem;">Combined Income</h3>
+        <div class="value" id="combinedIncome" style="font-size:1.2rem;">$0</div>
+      </div>
       <span style="margin-left:auto;"></span>
       <button id="resetActuals" class="secondary" style="font-size:0.85rem;">Reset Actuals</button>
     </div>
-    <div class="cards" style="margin-bottom:16px; max-width:600px;">
+    <div class="cards" style="margin-bottom:16px; max-width:800px;">
       <div class="card"><h3>Total Planned</h3><div class="value" id="totalPlanned">$0</div></div>
       <div class="card"><h3>Total Actual</h3><div class="value" id="totalActual">$0</div></div>
+      <div class="card"><h3>Left to Pay</h3><div class="value" id="leftToPay">$0</div></div>
       <div class="card"><h3>Month's remaining cash</h3><div class="value" id="budgetRemaining">$0</div></div>
     </div>
     <table>
@@ -299,12 +304,21 @@ function render(){
   const tp = document.getElementById('totalPlanned');
   const ta = document.getElementById('totalActual');
   const br = document.getElementById('budgetRemaining');
+  const ltp = document.getElementById('leftToPay');
   if (tp) tp.textContent = money(planned);
   if (ta) ta.textContent = money(totalActual);
+  if (ltp) {
+    const left = planned - totalActual;
+    ltp.textContent = money(left);
+    ltp.className = 'value '+(left>=0?'positive':'negative');
+  }
   if (br) {
     br.textContent = money(remaining);
     br.className = 'value '+(remaining>=0?'positive':'negative');
   }
+
+  const combined = document.getElementById('combinedIncome');
+  if (combined) combined.textContent = money(inc);
 
   recordHistory();
 
@@ -316,7 +330,7 @@ function render(){
   if (shanB && document.activeElement !== shanB) shanB.value = data.shannonIncome||0;
 
   document.getElementById('budgetBody').innerHTML = data.budget.map((b,i)=>`
-    <tr>
+    <tr draggable="true" data-i="${i}" class="budget-row">
       <td><input value="${b.category}" data-i="${i}" data-f="category" class="bedit"></td>
       <td>
         <select data-i="${i}" class="bedit-type" style="background:var(--input); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:6px;">
@@ -330,6 +344,34 @@ function render(){
       <td><input type="number" value="${b.actual||0}" data-i="${i}" data-f="actual" class="bedit"></td>
       <td><button class="delete" data-i="${i}" data-t="budget">✕</button></td>
     </tr>`).join('');
+
+  // Drag and drop reordering
+  const rows = document.querySelectorAll('.budget-row');
+  let dragSrc = null;
+  rows.forEach(row => {
+    row.addEventListener('dragstart', e => {
+      dragSrc = row;
+      e.dataTransfer.effectAllowed = 'move';
+      row.style.opacity = '0.4';
+    });
+    row.addEventListener('dragend', () => {
+      row.style.opacity = '1';
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    });
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragSrc && dragSrc !== row) {
+        const from = +dragSrc.dataset.i;
+        const to = +row.dataset.i;
+        const [moved] = data.budget.splice(from, 1);
+        data.budget.splice(to, 0, moved);
+        save();
+      }
+    });
+  });
 
   document.getElementById('accBody').innerHTML = data.accounts.map((a,i)=>`
     <tr>
