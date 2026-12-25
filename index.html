@@ -130,13 +130,19 @@
 
   <div id="budget" class="section">
     <p class="note">Personal budget. Classify each item as Needs, Wants, or Savings to track the 50/30/20 rule.</p>
+    <div style="margin-bottom:16px; display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
+      <label>Leo's Income <input id="leoIncBudget" type="number" style="width:120px; display:inline-block;"></label>
+      <label>Shannon's Income <input id="shanIncBudget" type="number" style="width:120px; display:inline-block;"></label>
+      <span style="margin-left:auto;"></span>
+      <button id="resetActuals" class="secondary" style="font-size:0.85rem;">Reset Actuals</button>
+    </div>
     <div class="cards" style="margin-bottom:16px; max-width:600px;">
       <div class="card"><h3>Total Planned</h3><div class="value" id="totalPlanned">$0</div></div>
       <div class="card"><h3>Total Actual</h3><div class="value" id="totalActual">$0</div></div>
       <div class="card"><h3>Month's remaining cash</h3><div class="value" id="budgetRemaining">$0</div></div>
     </div>
     <table>
-      <thead><tr><th>Category</th><th>Type</th><th>Planned</th><th>Actual</th><th></th></tr></thead>
+      <thead><tr><th>Category</th><th>Type</th><th>Planned</th><th></th><th>Actual</th><th></th></tr></thead>
       <tbody id="budgetBody"></tbody>
     </table>
     <button id="addBudget" class="secondary">+ Add Category</button>
@@ -304,6 +310,10 @@ function render(){
 
   document.getElementById('leoInc').value = data.leoIncome||0;
   document.getElementById('shanInc').value = data.shannonIncome||0;
+  const leoB = document.getElementById('leoIncBudget');
+  const shanB = document.getElementById('shanIncBudget');
+  if (leoB && document.activeElement !== leoB) leoB.value = data.leoIncome||0;
+  if (shanB && document.activeElement !== shanB) shanB.value = data.shannonIncome||0;
 
   document.getElementById('budgetBody').innerHTML = data.budget.map((b,i)=>`
     <tr>
@@ -316,6 +326,7 @@ function render(){
         </select>
       </td>
       <td><input type="number" value="${b.planned}" data-i="${i}" data-f="planned" class="bedit"></td>
+      <td><button class="secondary copy-planned" data-i="${i}" style="padding:4px 8px; font-size:0.75rem;" title="Copy planned to actual">→</button></td>
       <td><input type="number" value="${b.actual||0}" data-i="${i}" data-f="actual" class="bedit"></td>
       <td><button class="delete" data-i="${i}" data-t="budget">✕</button></td>
     </tr>`).join('');
@@ -376,6 +387,11 @@ function render(){
   // rebind edits
   document.querySelectorAll('.bedit').forEach(el=>el.onchange=()=>{ data.budget[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
   document.querySelectorAll('.bedit-type').forEach(el=>el.onchange=()=>{ data.budget[+el.dataset.i].type=el.value; save(); });
+  document.querySelectorAll('.copy-planned').forEach(el=>el.onclick=()=>{ 
+    const i = +el.dataset.i; 
+    data.budget[i].actual = data.budget[i].planned; 
+    save(); 
+  });
   document.querySelectorAll('.aedit').forEach(el=>el.onchange=()=>{ data.accounts[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
   document.querySelectorAll('.iedit').forEach(el=>el.onchange=()=>{ data.investing[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
   document.querySelectorAll('.redit').forEach(el=>el.onchange=()=>{ data.rentalItems[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
@@ -516,6 +532,14 @@ document.querySelectorAll('.tab').forEach(t=>{
 
 document.getElementById('leoInc').onchange = ()=>{ data.leoIncome=+document.getElementById('leoInc').value; save(); };
 document.getElementById('shanInc').onchange = ()=>{ data.shannonIncome=+document.getElementById('shanInc').value; save(); };
+
+document.getElementById('leoIncBudget').onchange = ()=>{ data.leoIncome=+document.getElementById('leoIncBudget').value; save(); };
+document.getElementById('shanIncBudget').onchange = ()=>{ data.shannonIncome=+document.getElementById('shanIncBudget').value; save(); };
+
+document.getElementById('resetActuals').onclick = () => {
+  data.budget.forEach(b => b.actual = 0);
+  save();
+};
 document.getElementById('addBudget').onclick = ()=>{ data.budget.push({category:'New',planned:0,actual:0}); save(); };
 document.getElementById('addAcc').onclick = ()=>{ data.accounts.push({name:'New',balance:0}); save(); };
 document.getElementById('addInv').onclick = ()=>{ data.investing.push({name:'New',balance:0,contribution:0}); save(); };
