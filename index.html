@@ -90,6 +90,10 @@
           <canvas id="ruleChart"></canvas>
         </div>
         <div id="ruleSummary" class="note" style="margin-top:4px; font-size:0.75rem; flex-shrink:0;">Calculating...</div>
+        <div style="margin-top:8px; flex-shrink:0;">
+          <label class="note" style="display:block; margin-bottom:2px; font-size:0.7rem;">Pre-tax contributions (chart only)</label>
+          <input id="preTaxSavings" type="number" style="width:100%; padding:4px; font-size:0.9rem;" placeholder="0">
+        </div>
       </div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; max-width:800px;">
@@ -222,6 +226,7 @@ let client, user, data = {
   ],
   notes: "",
   discretionary: { total: 500, remaining: 500 },
+  preTaxSavings: 0,
   history: []
 };
 
@@ -350,6 +355,9 @@ function render(){
   if (discTotal && document.activeElement !== discTotal) discTotal.value = data.discretionary.total || 0;
   if (discRem && document.activeElement !== discRem) discRem.value = data.discretionary.remaining || 0;
 
+  const preTaxEl = document.getElementById('preTaxSavings');
+  if (preTaxEl && document.activeElement !== preTaxEl) preTaxEl.value = data.preTaxSavings || 0;
+
   // rebind edits
   document.querySelectorAll('.bedit').forEach(el=>el.onchange=()=>{ data.budget[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
   document.querySelectorAll('.bedit-type').forEach(el=>el.onchange=()=>{ data.budget[+el.dataset.i].type=el.value; save(); });
@@ -383,7 +391,8 @@ function drawRuleChart() {
 
   const needs = data.budget.filter(b => (b.type || 'Needs') === 'Needs').reduce((s, b) => s + Number(b.planned || 0), 0);
   const wants = data.budget.filter(b => b.type === 'Wants').reduce((s, b) => s + Number(b.planned || 0), 0);
-  const savings = data.budget.filter(b => b.type === 'Savings').reduce((s, b) => s + Number(b.planned || 0), 0);
+  const savingsFromBudget = data.budget.filter(b => b.type === 'Savings').reduce((s, b) => s + Number(b.planned || 0), 0);
+  const savings = savingsFromBudget + Number(data.preTaxSavings || 0);
   const total = needs + wants + savings;
   if (summary) summary.textContent = 'Step 3: ' + total;
 
@@ -520,6 +529,11 @@ document.getElementById('discRemaining').onchange = () => {
   if (!data.discretionary) data.discretionary = {};
   data.discretionary.remaining = +document.getElementById('discRemaining').value || 0; 
   save(); 
+};
+
+document.getElementById('preTaxSavings').onchange = () => {
+  data.preTaxSavings = +document.getElementById('preTaxSavings').value || 0;
+  save();
 };
 
 let historyChart;
