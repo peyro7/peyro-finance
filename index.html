@@ -69,7 +69,8 @@
       <div class="card"><h3>Liquid Cash</h3><div class="value positive" id="cash">$0</div></div>
       <div class="card"><h3>Investments</h3><div class="value positive" id="invest">$0</div></div>
       <div class="card"><h3>Monthly Income</h3><div class="value" id="income">$0</div></div>
-      <div class="card"><h3>Surplus</h3><div class="value" id="surplus">$0</div></div>
+      <div class="card"><h3>Planned Surplus</h3><div class="value" id="surplus">$0</div></div>
+      <div class="card"><h3>Month's remaining cash</h3><div class="value" id="remaining">$0</div></div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
       <div class="card" style="height:280px;">
@@ -104,6 +105,11 @@
 
   <div id="budget" class="section">
     <p class="note">Personal budget. Classify each item as Needs, Wants, or Savings to track the 50/30/20 rule.</p>
+    <div class="cards" style="margin-bottom:16px; max-width:600px;">
+      <div class="card"><h3>Total Planned</h3><div class="value" id="totalPlanned">$0</div></div>
+      <div class="card"><h3>Total Actual</h3><div class="value" id="totalActual">$0</div></div>
+      <div class="card"><h3>Month's remaining cash</h3><div class="value" id="budgetRemaining">$0</div></div>
+    </div>
     <table>
       <thead><tr><th>Category</th><th>Type</th><th>Planned</th><th>Actual</th><th></th></tr></thead>
       <tbody id="budgetBody"></tbody>
@@ -201,6 +207,7 @@ let cashChart, budgetChart;
 function render(){
   const inc = (data.leoIncome||0)+(data.shannonIncome||0);
   const planned = data.budget.reduce((s,b)=>s+Number(b.planned||0),0);
+  const totalActual = data.budget.reduce((s,b)=>s+Number(b.actual||0),0);
   const cash = data.accounts.reduce((s,a)=>s+Number(a.balance||0),0);
   const inv = data.investing.reduce((s,i)=>s+Number(i.balance||0),0);
   document.getElementById('cash').textContent = money(cash);
@@ -209,6 +216,24 @@ function render(){
   const sur = inc-planned;
   document.getElementById('surplus').textContent = money(sur);
   document.getElementById('surplus').className = 'value '+(sur>=0?'positive':'negative');
+
+  const remaining = inc - totalActual;
+  const remEl = document.getElementById('remaining');
+  if (remEl) {
+    remEl.textContent = money(remaining);
+    remEl.className = 'value '+(remaining>=0?'positive':'negative');
+  }
+
+  // Budget tab summary
+  const tp = document.getElementById('totalPlanned');
+  const ta = document.getElementById('totalActual');
+  const br = document.getElementById('budgetRemaining');
+  if (tp) tp.textContent = money(planned);
+  if (ta) ta.textContent = money(totalActual);
+  if (br) {
+    br.textContent = money(remaining);
+    br.className = 'value '+(remaining>=0?'positive':'negative');
+  }
 
   document.getElementById('leoInc').value = data.leoIncome||0;
   document.getElementById('shanInc').value = data.shannonIncome||0;
@@ -380,23 +405,23 @@ function drawCharts() {
     if (cashChart) cashChart.destroy();
     cashChart = new Chart(cashCanvas, {
       type: 'doughnut',
-      data: { 
-        labels: posAcc.length ? posAcc.map(a=>a.name) : ['No data'], 
-        datasets: [{ data: posAcc.length ? posAcc.map(a=>a.balance) : [1], backgroundColor: ['#3b82f6','#22c55e','#eab308','#a855f7','#f97316'], borderWidth:0 }] 
+      data: {
+        labels: posAcc.map(a => a.name),
+        datasets: [{ data: posAcc.map(a => a.balance), backgroundColor: ['#3b82f6','#22c55e','#f97316','#a855f7','#ec4899'] }]
       },
-      options: { plugins: { legend: { position:'bottom', labels:{color:'#e7ecf3', boxWidth:12} } }, cutout:'60%', responsive:true, maintainAspectRatio:false }
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#e7ecf3' } } } }
     });
-    if (debug) debug.textContent = 'Cash chart drawn';
-  } catch(e) { 
-    if (debug) debug.textContent = 'Cash chart error: ' + e.message; 
-  }
-
-  try {
     if (budgetChart) budgetChart.destroy();
+    const needs = data.budget.filter(b => (b.type || 'Needs') === 'Needs').reduce((s,b)=>s+Number(b.planned||0),0);
+    const wants = data.budget.filter(b => b.type === 'Wants').reduce((s,b)=>s+Number(b.planned||0),0);
+    const savings = data.budget.filter(b => b.type === 'Savings').reduce((s,b)=>s+Number(b.planned||0),0);
     budgetChart = new Chart(budgetCanvas, {
       type: 'bar',
-      data: { labels:['Income','Expenses'], datasets:[{ data:[inc, planned], backgroundColor:['#22c55e','#3b82f6'] }] },
-      options: { plugins:{legend:{display:false}}, scales:{ y:{ticks:{color:'#8b9cb3'}, grid:{color:'#2d3a4f'}}, x:{ticks:{color:'#e7ecf3'}} }, responsive:true, maintainAspectRatio:false }
+      data: {
+        labels: ['Needs', 'Wants', 'Savings'],
+        datasets: [{ label: 'Planned', data: [needs, wants, savings], backgroundColor: ['#3b82f6', '#f97316', '#22c55e'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { color: '#8b9cb3' } }, x: { ticks: { color: '#8b9cb3' } } } }
     });
   } catch(e) { 
     console.log('Budget chart error', e); 
