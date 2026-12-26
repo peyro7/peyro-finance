@@ -206,6 +206,24 @@
   </div>
 
   <div id="notes" class="section">
+    <h3 style="margin-bottom:8px;">Account Directory</h3>
+    <p class="note" style="margin-bottom:8px;">Logins, account numbers, and links for non-bank accounts (utilities, subscriptions, insurance, etc.).</p>
+    <table style="margin-bottom:16px;">
+      <thead>
+        <tr>
+          <th>Account Name</th>
+          <th>Link</th>
+          <th>Account Number</th>
+          <th>Login</th>
+          <th>Password</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="dirBody"></tbody>
+    </table>
+    <button id="addDir" class="secondary" style="margin-bottom:20px;">+ Add Account</button>
+
+    <h3 style="margin-bottom:8px;">Notes</h3>
     <p class="note">Private notes, insurance policy numbers, account details, etc. Only visible after login.</p>
     <textarea id="notesArea" style="width:100%; height:320px; background:var(--input); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:12px; font-family:system-ui; font-size:1rem; resize:vertical;"></textarea>
     <div style="margin-top:8px;">
@@ -266,6 +284,7 @@ let client, user, data = {
   discretionary: { total: 500, remaining: 500 },
   preTaxSavings: 0,
   rollover: 0,
+  directory: [],
   history: []
 };
 
@@ -474,6 +493,23 @@ function render(){
   document.getElementById('totalContrib').textContent = money(totalContrib);
   document.getElementById('contribPct').textContent = pct.toFixed(1) + '% of income';
 
+  // Directory
+  if (!data.directory) data.directory = [];
+  const dirBody = document.getElementById('dirBody');
+  if (dirBody) {
+    dirBody.innerHTML = data.directory.map((d,i)=>`
+      <tr>
+        <td><input value="${d.name||''}" data-i="${i}" data-f="name" class="dedit" style="width:100%;"></td>
+        <td><input value="${d.url||''}" data-i="${i}" data-f="url" class="dedit" style="width:100%;" placeholder="https://">
+          ${d.url ? `<a href="${d.url}" target="_blank" style="font-size:0.7rem; margin-left:4px;">↗</a>` : ''}
+        </td>
+        <td><input value="${d.accountNumber||''}" data-i="${i}" data-f="accountNumber" class="dedit" style="width:100%;"></td>
+        <td><input value="${d.login||''}" data-i="${i}" data-f="login" class="dedit" style="width:100%;"></td>
+        <td><input value="${d.password||''}" data-i="${i}" data-f="password" class="dedit" type="password" style="width:100%;"></td>
+        <td><button class="delete" data-i="${i}" data-t="directory">✕</button></td>
+      </tr>`).join('');
+  }
+
   // Notes
   const notesArea = document.getElementById('notesArea');
   if (notesArea && document.activeElement !== notesArea) {
@@ -501,6 +537,7 @@ function render(){
   document.querySelectorAll('.aedit').forEach(el=>el.onchange=()=>{ data.accounts[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
   document.querySelectorAll('.iedit').forEach(el=>el.onchange=()=>{ data.investing[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
   document.querySelectorAll('.redit').forEach(el=>el.onchange=()=>{ data.rentalItems[+el.dataset.i][el.dataset.f]=el.type==='number'?+el.value:el.value; save(); });
+  document.querySelectorAll('.dedit').forEach(el=>el.onchange=()=>{ data.directory[+el.dataset.i][el.dataset.f]=el.value; save(); });
   document.querySelectorAll('.delete').forEach(el=>el.onclick=()=>{ data[el.dataset.t].splice(+el.dataset.i,1); save(); });
 
   // Charts after a short delay so canvases are ready
@@ -653,6 +690,12 @@ document.getElementById('addInv').onclick = ()=>{ data.investing.push({name:'New
 document.getElementById('addRental').onclick = ()=>{ 
   if (!data.rentalItems) data.rentalItems = [];
   data.rentalItems.push({name:'New',amount:0}); 
+  save(); 
+};
+
+document.getElementById('addDir').onclick = ()=>{ 
+  if (!data.directory) data.directory = [];
+  data.directory.push({name:'', url:'', accountNumber:'', login:'', password:''}); 
   save(); 
 };
 
