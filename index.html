@@ -151,6 +151,7 @@
     <div style="margin-bottom:16px; display:flex; flex-wrap:wrap; gap:16px; align-items:center;">
       <label>Leo's Income <input id="leoIncBudget" type="number" style="width:120px; display:inline-block;"></label>
       <label>Shannon's Income <input id="shanIncBudget" type="number" style="width:120px; display:inline-block;"></label>
+      <label>Roll over <input id="rolloverBudget" type="number" style="width:100px; display:inline-block;" placeholder="0"></label>
       <div class="card" style="padding:8px 12px; min-width:140px;">
         <h3 style="font-size:0.7rem;">Combined Income</h3>
         <div class="value" id="combinedIncome" style="font-size:1.2rem;">$0</div>
@@ -264,6 +265,7 @@ let client, user, data = {
   notes: "",
   discretionary: { total: 500, remaining: 500 },
   preTaxSavings: 0,
+  rollover: 0,
   history: []
 };
 
@@ -324,23 +326,24 @@ function render(){
   const inc = (data.leoIncome||0)+(data.shannonIncome||0);
   const planned = data.budget.reduce((s,b)=>s+Number(b.planned||0),0);
   const totalActual = data.budget.reduce((s,b)=>s+Number(b.actual||0),0);
+  const rollover = Number(data.rollover || 0);
+  const remaining = inc + rollover - totalActual;
+
+  // Auto-sync Wells Fargo Checking to remaining cash
+  const wf = data.accounts.find(a => (a.name || '').toLowerCase().includes('wells fargo'));
+  if (wf) {
+    wf.balance = remaining;
+  }
+
   const cash = data.accounts.reduce((s,a)=>s+Number(a.balance||0),0);
   const inv = data.investing.reduce((s,i)=>s+Number(i.balance||0),0);
   document.getElementById('cash').textContent = money(cash);
   document.getElementById('invest').textContent = money(inv);
   document.getElementById('income').textContent = money(inc);
-  const remaining = inc - totalActual;
   const topRem = document.getElementById('topRemaining');
   if (topRem) {
     topRem.textContent = money(remaining);
     topRem.className = 'value '+(remaining>=0?'positive':'negative');
-  }
-  // keep old surplus element if it still exists elsewhere
-  const surEl = document.getElementById('surplus');
-  if (surEl) {
-    const sur = inc-planned;
-    surEl.textContent = money(sur);
-    surEl.className = 'value '+(sur>=0?'positive':'negative');
   }
 
   const remEl = document.getElementById('remaining');
@@ -387,10 +390,8 @@ function render(){
 
   document.getElementById('leoInc').value = data.leoIncome||0;
   document.getElementById('shanInc').value = data.shannonIncome||0;
-  const leoB = document.getElementById('leoIncBudget');
-  const shanB = document.getElementById('shanIncBudget');
-  if (leoB && document.activeElement !== leoB) leoB.value = data.leoIncome||0;
-  if (shanB && document.activeElement !== shanB) shanB.value = data.shannonIncome||0;
+  const rolloverEl = document.getElementById('rolloverBudget');
+  if (rolloverEl && document.activeElement !== rolloverEl) rolloverEl.value = data.rollover || 0;
 
   document.getElementById('budgetBody').innerHTML = data.budget.map((b,i)=>`
     <tr draggable="true" data-i="${i}" class="budget-row">
@@ -640,6 +641,7 @@ document.getElementById('shanInc').onchange = ()=>{ data.shannonIncome=+document
 
 document.getElementById('leoIncBudget').onchange = ()=>{ data.leoIncome=+document.getElementById('leoIncBudget').value; save(); };
 document.getElementById('shanIncBudget').onchange = ()=>{ data.shannonIncome=+document.getElementById('shanIncBudget').value; save(); };
+document.getElementById('rolloverBudget').onchange = ()=>{ data.rollover = +document.getElementById('rolloverBudget').value || 0; save(); };
 
 document.getElementById('resetActuals').onclick = () => {
   data.budget.forEach(b => b.actual = 0);
