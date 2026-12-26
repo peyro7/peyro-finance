@@ -49,6 +49,8 @@
     #marketStrip { gap: 8px; }
     #marketStrip .card { min-width: 110px; padding: 6px 8px; }
     .section { padding-bottom: 40px; }
+    /* Stack overview chart grids on mobile */
+    .overview-charts { grid-template-columns: 1fr !important; }
   }
 
   @media (max-width: 400px) {
@@ -119,7 +121,7 @@
       <div class="card"><h3>Monthly Income</h3><div class="value" id="income">$0</div></div>
       <div class="card"><h3>Month's remaining cash</h3><div class="value" id="topRemaining">$0</div></div>
     </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
+    <div class="overview-charts" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
       <div class="card" style="height:340px; display:flex; flex-direction:column;">
         <h3 style="margin-bottom:4px; flex-shrink:0;">Liquid Cash</h3>
         <div style="flex:1; position:relative; min-height:0;">
@@ -139,7 +141,7 @@
         </div>
       </div>
     </div>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; max-width:800px;">
+    <div class="overview-charts" style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; max-width:800px;">
       <div class="card" style="height:240px; display:flex; flex-direction:column; justify-content:center;">
         <h3 style="margin-bottom:12px;">Discretionary Budget</h3>
         <div style="margin-bottom:16px;">
