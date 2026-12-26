@@ -64,25 +64,25 @@
     <div class="tab" data-sec="notes">Notes</div>
   </div>
 
-  <div id="marketStrip" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; font-size:0.8rem;">
-    <div class="card" style="padding:6px 10px; min-width:140px;">
-      <div style="color:var(--muted); font-size:0.65rem;">S&P 500</div>
-      <div id="spxPrice" class="value" style="font-size:1rem;">—</div>
-      <div id="spxChange" class="note" style="font-size:0.7rem;">—</div>
-    </div>
-    <div class="card" style="padding:6px 10px; min-width:140px;">
-      <div style="color:var(--muted); font-size:0.65rem;">Nasdaq</div>
-      <div id="nasdaqPrice" class="value" style="font-size:1rem;">—</div>
-      <div id="nasdaqChange" class="note" style="font-size:0.7rem;">—</div>
-    </div>
-    <div class="card" style="padding:6px 10px; min-width:140px;">
-      <div style="color:var(--muted); font-size:0.65rem;">Dow Jones</div>
-      <div id="dowPrice" class="value" style="font-size:1rem;">—</div>
-      <div id="dowChange" class="note" style="font-size:0.7rem;">—</div>
-    </div>
-  </div>
-
   <div id="overview" class="section active">
+    <div id="marketStrip" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; font-size:0.8rem;">
+      <div class="card" style="padding:6px 10px; min-width:140px;">
+        <div style="color:var(--muted); font-size:0.65rem;">S&P 500</div>
+        <div id="spxPrice" class="value" style="font-size:1rem;">—</div>
+        <div id="spxChange" class="note" style="font-size:0.7rem;">—</div>
+      </div>
+      <div class="card" style="padding:6px 10px; min-width:140px;">
+        <div style="color:var(--muted); font-size:0.65rem;">Nasdaq</div>
+        <div id="nasdaqPrice" class="value" style="font-size:1rem;">—</div>
+        <div id="nasdaqChange" class="note" style="font-size:0.7rem;">—</div>
+      </div>
+      <div class="card" style="padding:6px 10px; min-width:140px;">
+        <div style="color:var(--muted); font-size:0.65rem;">Dow Jones</div>
+        <div id="dowPrice" class="value" style="font-size:1rem;">—</div>
+        <div id="dowChange" class="note" style="font-size:0.7rem;">—</div>
+      </div>
+    </div>
+
     <div class="cards">
       <div class="card">
         <h3>Liquid Cash</h3>
@@ -95,7 +95,7 @@
         <button id="investHistoryBtn" class="secondary" style="margin-top:8px; font-size:0.75rem; padding:4px 8px;">History</button>
       </div>
       <div class="card"><h3>Monthly Income</h3><div class="value" id="income">$0</div></div>
-      <div class="card"><h3>Planned Surplus</h3><div class="value" id="surplus">$0</div></div>
+      <div class="card"><h3>Month's remaining cash</h3><div class="value" id="topRemaining">$0</div></div>
     </div>
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;">
       <div class="card" style="height:340px; display:flex; flex-direction:column;">
@@ -329,11 +329,20 @@ function render(){
   document.getElementById('cash').textContent = money(cash);
   document.getElementById('invest').textContent = money(inv);
   document.getElementById('income').textContent = money(inc);
-  const sur = inc-planned;
-  document.getElementById('surplus').textContent = money(sur);
-  document.getElementById('surplus').className = 'value '+(sur>=0?'positive':'negative');
-
   const remaining = inc - totalActual;
+  const topRem = document.getElementById('topRemaining');
+  if (topRem) {
+    topRem.textContent = money(remaining);
+    topRem.className = 'value '+(remaining>=0?'positive':'negative');
+  }
+  // keep old surplus element if it still exists elsewhere
+  const surEl = document.getElementById('surplus');
+  if (surEl) {
+    const sur = inc-planned;
+    surEl.textContent = money(sur);
+    surEl.className = 'value '+(sur>=0?'positive':'negative');
+  }
+
   const remEl = document.getElementById('remaining');
   if (remEl) {
     remEl.textContent = money(remaining);
