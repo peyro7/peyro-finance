@@ -32,6 +32,28 @@
   th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; }
   th { background: #223044; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
   .note { color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+
+  /* Mobile */
+  @media (max-width: 640px) {
+    body { padding: 10px; }
+    header { flex-direction: column; align-items: flex-start; gap: 8px; }
+    h1 { font-size: 1.3rem; }
+    .tabs { gap: 6px; }
+    .tab { padding: 6px 12px; font-size: 0.85rem; }
+    .cards { grid-template-columns: 1fr 1fr; }
+    .card { padding: 12px; }
+    .card .value { font-size: 1.2rem; }
+    table { display: block; overflow-x: auto; white-space: nowrap; }
+    th, td { padding: 6px 8px; font-size: 0.8rem; }
+    input, button { font-size: 0.95rem; }
+    #marketStrip { gap: 8px; }
+    #marketStrip .card { min-width: 110px; padding: 6px 8px; }
+    .section { padding-bottom: 40px; }
+  }
+
+  @media (max-width: 400px) {
+    .cards { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
