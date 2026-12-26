@@ -64,6 +64,24 @@
     <div class="tab" data-sec="notes">Notes</div>
   </div>
 
+  <div id="marketStrip" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; font-size:0.8rem;">
+    <div class="card" style="padding:6px 10px; min-width:140px;">
+      <div style="color:var(--muted); font-size:0.65rem;">S&P 500</div>
+      <div id="spxPrice" class="value" style="font-size:1rem;">—</div>
+      <div id="spxChange" class="note" style="font-size:0.7rem;">—</div>
+    </div>
+    <div class="card" style="padding:6px 10px; min-width:140px;">
+      <div style="color:var(--muted); font-size:0.65rem;">Nasdaq</div>
+      <div id="nasdaqPrice" class="value" style="font-size:1rem;">—</div>
+      <div id="nasdaqChange" class="note" style="font-size:0.7rem;">—</div>
+    </div>
+    <div class="card" style="padding:6px 10px; min-width:140px;">
+      <div style="color:var(--muted); font-size:0.65rem;">Dow Jones</div>
+      <div id="dowPrice" class="value" style="font-size:1rem;">—</div>
+      <div id="dowChange" class="note" style="font-size:0.7rem;">—</div>
+    </div>
+  </div>
+
   <div id="overview" class="section active">
     <div class="cards">
       <div class="card">
@@ -249,7 +267,41 @@ let client, user, data = {
   history: []
 };
 
-function log(m){ const e=document.getElementById('log'); if(e) e.textContent=m; }
+async function loadMarketData() {
+  const symbols = [
+    { id: 'spx', symbol: '%5EGSPC', price: 'spxPrice', change: 'spxChange' },
+    { id: 'nasdaq', symbol: '%5EIXIC', price: 'nasdaqPrice', change: 'nasdaqChange' },
+    { id: 'dow', symbol: '%5EDJI', price: 'dowPrice', change: 'dowChange' }
+  ];
+  for (const s of symbols) {
+    try {
+      const url = `https://proxy.cors.dev/https://query1.finance.yahoo.com/v8/finance/chart/${s.symbol}?interval=1d&range=1d`;
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const meta = json.chart?.result?.[0]?.meta;
+      if (!meta) continue;
+      const price = meta.regularMarketPrice;
+      const prev = meta.previousClose || meta.chartPreviousClose;
+      const chg = price - prev;
+      const pct = prev ? (chg / prev * 100) : 0;
+      const priceEl = document.getElementById(s.price);
+      const chgEl = document.getElementById(s.change);
+      if (priceEl) priceEl.textContent = price.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+      if (chgEl) {
+        const sign = chg >= 0 ? '+' : '';
+        chgEl.textContent = `${sign}${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)`;
+        chgEl.style.color = chg >= 0 ? 'var(--green)' : 'var(--red)';
+      }
+    } catch (e) {
+      console.log('Market fetch error', s.id, e);
+    }
+  }
+}
+
+// Load market data on start and every 5 minutes
+setTimeout(loadMarketData, 1000);
+setInterval(loadMarketData, 5 * 60 * 1000);
 function recordHistory() {
   if (!data.history) data.history = [];
   const cash = data.accounts.reduce((s,a)=>s+Number(a.balance||0),0);
