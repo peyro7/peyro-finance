@@ -302,6 +302,8 @@ async function loadMarketData() {
 // Load market data on start and every 5 minutes
 setTimeout(loadMarketData, 1000);
 setInterval(loadMarketData, 5 * 60 * 1000);
+
+function log(m){ const e=document.getElementById('log'); if(e) e.textContent=m; }
 function recordHistory() {
   if (!data.history) data.history = [];
   const cash = data.accounts.reduce((s,a)=>s+Number(a.balance||0),0);
