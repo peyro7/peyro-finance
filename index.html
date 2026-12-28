@@ -436,21 +436,44 @@ function render(){
   const rolloverEl = document.getElementById('rolloverBudget');
   if (rolloverEl && document.activeElement !== rolloverEl) rolloverEl.value = data.rollover || 0;
 
-  document.getElementById('budgetBody').innerHTML = data.budget.map((b,i)=>`
-    <tr draggable="true" data-i="${i}" class="budget-row">
-      <td><input value="${b.category}" data-i="${i}" data-f="category" class="bedit"></td>
-      <td>
-        <select data-i="${i}" class="bedit-type" style="background:var(--input); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:6px;">
-          <option value="Needs" ${b.type==='Needs'?'selected':''}>Needs</option>
-          <option value="Wants" ${b.type==='Wants'?'selected':''}>Wants</option>
-          <option value="Savings" ${b.type==='Savings'?'selected':''}>Savings</option>
-        </select>
-      </td>
-      <td><input type="number" value="${b.planned}" data-i="${i}" data-f="planned" class="bedit"></td>
-      <td><button class="secondary copy-planned" data-i="${i}" style="padding:4px 8px; font-size:0.75rem;" title="Copy planned to actual">→</button></td>
-      <td><input type="number" value="${b.actual||0}" data-i="${i}" data-f="actual" class="bedit"></td>
-      <td><button class="delete" data-i="${i}" data-t="budget">✕</button></td>
-    </tr>`).join('');
+  // Group budget by type
+  const groups = [
+    { type: 'Needs', color: '#3b82f6', border: '#3b82f6' },
+    { type: 'Wants', color: '#eab308', border: '#eab308' },
+    { type: 'Savings', color: '#22c55e', border: '#22c55e' }
+  ];
+  let budgetHTML = '';
+  groups.forEach(g => {
+    const items = data.budget.map((b,i) => ({...b, idx: i})).filter(b => (b.type || 'Needs') === g.type);
+    if (items.length === 0) return;
+    const planned = items.reduce((s,b) => s + Number(b.planned||0), 0);
+    const actual = items.reduce((s,b) => s + Number(b.actual||0), 0);
+    budgetHTML += `
+      <tr style="background:#1e293b;"><td colspan="6" style="font-weight:700; color:${g.color}; padding:10px 12px; border-top:2px solid ${g.border};">${g.type}</td></tr>
+      ${items.map(b => `
+        <tr draggable="true" data-i="${b.idx}" class="budget-row" style="border-left:3px solid ${g.border};">
+          <td><input value="${b.category}" data-i="${b.idx}" data-f="category" class="bedit"></td>
+          <td>
+            <select data-i="${b.idx}" class="bedit-type" style="background:var(--input); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:6px;">
+              <option value="Needs" ${b.type==='Needs'?'selected':''}>Needs</option>
+              <option value="Wants" ${b.type==='Wants'?'selected':''}>Wants</option>
+              <option value="Savings" ${b.type==='Savings'?'selected':''}>Savings</option>
+            </select>
+          </td>
+          <td><input type="number" value="${b.planned}" data-i="${b.idx}" data-f="planned" class="bedit"></td>
+          <td><button class="secondary copy-planned" data-i="${b.idx}" style="padding:4px 8px; font-size:0.75rem;" title="Copy planned to actual">→</button></td>
+          <td><input type="number" value="${b.actual||0}" data-i="${b.idx}" data-f="actual" class="bedit"></td>
+          <td><button class="delete" data-i="${b.idx}" data-t="budget">✕</button></td>
+        </tr>`).join('')}
+      <tr style="background:#0f172a;"><td colspan="2" style="text-align:right; font-weight:600; color:${g.color};">${g.type} Total</td><td style="font-weight:700; color:${g.color};">${money(planned)}</td><td></td><td style="font-weight:700; color:${g.color};">${money(actual)}</td><td></td></tr>
+    `;
+  });
+  const totalPlanned = data.budget.reduce((s,b)=>s+Number(b.planned||0),0);
+  const totalActualAll = data.budget.reduce((s,b)=>s+Number(b.actual||0),0);
+  budgetHTML += `
+    <tr style="background:#1e293b; border-top:2px solid #64748b;"><td colspan="2" style="text-align:right; font-weight:700;">All Categories</td><td style="font-weight:700;">${money(totalPlanned)}</td><td></td><td style="font-weight:700;">${money(totalActualAll)}</td><td></td></tr>
+  `;
+  document.getElementById('budgetBody').innerHTML = budgetHTML;
 
   // Drag and drop reordering
   const rows = document.querySelectorAll('.budget-row');
