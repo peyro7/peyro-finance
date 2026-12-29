@@ -218,8 +218,9 @@
     <h3 style="margin-bottom:8px;">Texas Trip / House Prep Cash Tracker</h3>
     <p class="note" style="margin-bottom:12px;">Starting cash, money in, and actual expenses for the trip and house prep. Ending cash = Starting + In − Out.</p>
 
-    <div class="card" style="margin-bottom:16px;">
+    <div class="card" style="margin-bottom:16px; display:flex; gap:24px; flex-wrap:wrap; align-items:center;">
       <label>Starting Cash <input id="tripStart" type="number" style="width:140px; display:inline-block; margin-left:8px;"></label>
+      <label>Reserve Target <input id="tripTarget" type="number" style="width:140px; display:inline-block; margin-left:8px;" value="4278"></label>
     </div>
 
     <h4 style="margin:12px 0 6px; color:#22c55e;">Money Coming In</h4>
@@ -342,6 +343,7 @@ let client, user, data = {
   history: [],
   tripCash: {
     start: 7054,
+    target: 4278,
     inflows: [
       {name:"Ingram settlement (net only)", amount:300},
       {name:"Prorated January rent", amount:0},
@@ -605,8 +607,9 @@ function render(){
   }
 
   // Trip cash tracker
-  if (!data.tripCash) data.tripCash = { start: 7054, inflows: [], outflows: [] };
+  if (!data.tripCash) data.tripCash = { start: 7054, target: 4278, inflows: [], outflows: [] };
   const trip = data.tripCash;
+  if (trip.target === undefined) trip.target = 4278;
   if (!trip.inflows || trip.inflows.length === 0) {
     trip.inflows = [
       {name:"Ingram settlement (net only)", amount:300},
@@ -627,6 +630,8 @@ function render(){
   }
   const startEl = document.getElementById('tripStart');
   if (startEl && document.activeElement !== startEl) startEl.value = trip.start || 0;
+  const targetEl = document.getElementById('tripTarget');
+  if (targetEl && document.activeElement !== targetEl) targetEl.value = trip.target || 4278;
 
   const inBody = document.getElementById('tripInBody');
   if (inBody) {
@@ -656,10 +661,11 @@ function render(){
   if (toutEl) toutEl.textContent = money(totalOut);
 
   const ending = (trip.start || 0) + totalIn - totalOut;
+  const target = Number(trip.target || 4278);
   const endEl = document.getElementById('tripEnding');
   if (endEl) {
     endEl.textContent = money(ending);
-    endEl.className = 'value ' + (ending >= 0 ? 'positive' : 'negative');
+    endEl.className = 'value ' + (ending >= target ? 'positive' : 'negative');
   }
 
   // Notes
@@ -871,6 +877,11 @@ document.getElementById('addDir').onclick = ()=>{
 document.getElementById('tripStart').onchange = ()=>{ 
   if (!data.tripCash) data.tripCash = {};
   data.tripCash.start = +document.getElementById('tripStart').value || 0; 
+  save(); 
+};
+document.getElementById('tripTarget').onchange = ()=>{ 
+  if (!data.tripCash) data.tripCash = {};
+  data.tripCash.target = +document.getElementById('tripTarget').value || 0; 
   save(); 
 };
 document.getElementById('addTripIn').onclick = ()=>{ 
