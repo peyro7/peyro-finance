@@ -607,6 +607,24 @@ function render(){
   // Trip cash tracker
   if (!data.tripCash) data.tripCash = { start: 7054, inflows: [], outflows: [] };
   const trip = data.tripCash;
+  if (!trip.inflows || trip.inflows.length === 0) {
+    trip.inflows = [
+      {name:"Ingram settlement (net only)", amount:300},
+      {name:"Prorated January rent", amount:0},
+      {name:"Yard sale proceeds (est.)", amount:0}
+    ];
+  }
+  if (!trip.outflows || trip.outflows.length === 0) {
+    trip.outflows = [
+      {name:"January mortgage", planned:1426, actual:1426},
+      {name:"Tesla charging (round trip)", planned:300, actual:300},
+      {name:"Hotels (Springfield + return)", planned:378, actual:378},
+      {name:"Materials (paint, 2x4s, moulding)", planned:200, actual:200},
+      {name:"Additional cameras", planned:250, actual:250},
+      {name:"Food / misc on the road", planned:200, actual:200},
+      {name:"Other (edit as needed)", planned:0, actual:0}
+    ];
+  }
   const startEl = document.getElementById('tripStart');
   if (startEl && document.activeElement !== startEl) startEl.value = trip.start || 0;
 
